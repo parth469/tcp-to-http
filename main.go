@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"log"
 	"os"
+	"strings"
 )
 
 const FileName string = "message.txt"
@@ -17,25 +19,37 @@ func main() {
 
 	defer messageFile.Close()
 
-	Readbuffer := make([]byte, 8)
+	buf := make([]byte, 8)
 
+	str := ""
 	for {
-		current, err := messageFile.Read(Readbuffer)
+		n, err := messageFile.Read(buf)
 
-		if current == 0 {
-			break
-		} else if err != nil {
+		if err != nil {
 			if err == io.EOF {
-				fmt.Println("End of the file")
-			} else {
-				fmt.Println("File Read Error", err)
+				if str != "" {
+					fmt.Println("read :", str)
+				}
+				log.Println("End of The File")
+				return
 			}
-			break
-		} else {
-			fmt.Printf("read %s\n", string(Readbuffer[:current]))
+			log.Fatal("UnExcepted Error", err)
 		}
-	}
 
-	fmt.Println("File Read Done")
+		chaunks := string(buf[:n])
+		parts := strings.Split(chaunks, "\n")
+
+		str += parts[0]
+
+		for i := 0; i < len(parts)-1; i++ {
+			fmt.Printf("read: %s\n", str)
+			str = "" // reset for next line
+			if i+1 < len(parts)-1 {
+				str = parts[i+1]
+			}
+		}
+
+		str += parts[len(parts)-1]
+	}
 
 }
