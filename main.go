@@ -1,55 +1,59 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"log"
 	"os"
-	"strings"
 )
+
+func getLinesChannel(f io.ReadCloser) <-chan string {
+	dataStream := make(chan string)
+
+	go func() {
+		defer f.Close()
+		defer close(dataStream)
+
+		buf := make([]byte, 8)
+		str := ""
+		for {
+			n, err := f.Read(buf)
+			if err == io.EOF || n == 0 {
+				if str != "" {
+					dataStream <- str
+				}
+				return
+			}
+
+			buf = buf[:n]
+			index := bytes.IndexByte(buf, '\n')
+
+			if index != -1 {
+				str += string(buf[:index])
+				dataStream <- str
+				str = string(buf[index+1:])
+			} else {
+				str += string(buf)
+			}
+		}
+	}()
+	return dataStream
+}
 
 const FileName string = "message.txt"
 
 func main() {
-	messageFile, err := os.Open(FileName)
+
+	file, err := os.Open(FileName)
 
 	if err != nil {
-		fmt.Println("file with name", FileName, " Not Found")
+		log.Fatal("Error During Open File")
 	}
 
-	defer messageFile.Close()
+	readerChan := getLinesChannel(file)
 
-	buf := make([]byte, 8)
-
-	str := ""
-	for {
-		n, err := messageFile.Read(buf)
-
-		if err != nil {
-			if err == io.EOF {
-				if str != "" {
-					fmt.Println("read :", str)
-				}
-				log.Println("End of The File")
-				return
-			}
-			log.Fatal("UnExcepted Error", err)
-		}
-
-		chaunks := string(buf[:n])
-		parts := strings.Split(chaunks, "\n")
-
-		str += parts[0]
-
-		for i := 0; i < len(parts)-1; i++ {
-			fmt.Printf("read: %s\n", str)
-			str = "" // reset for next line
-			if i+1 < len(parts)-1 {
-				str = parts[i+1]
-			}
-		}
-
-		str += parts[len(parts)-1]
+	for v := range readerChan {
+		fmt.Println("read:", v)
 	}
-
 }
